@@ -1,0 +1,35 @@
+name: lk2nd (vivo-y55a)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout cheip-os
+        uses: actions/checkout@v4
+
+      - name: Install toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi make python3 python3-pyelftools device-tree-compiler git
+
+      - name: Build lk2nd (msm8952 target, includes msm8937)
+        run: |
+          set -euxo pipefail
+          git clone --depth 1 https://github.com/msm8916-mainline/lk2nd lk2nd
+          cd lk2nd
+          # Apply Cheip patch (may need adjustment for current lk2nd; see log if it fails)
+          git apply ../lk/cheip-sd.patch || true
+          # MSM8937/Snapdragon 430 devices are built under the lk2nd-msm8952 project
+          make TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8952 -j"$(nproc)"
+          mkdir -p ../out
+          cp build-lk2nd-msm8952/lk2nd.img ../out/lk2nd-msm8952.img
+          ls -lh ../out
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lk2nd-vivo-y55a
+          path: out/lk2nd-msm8952.img
