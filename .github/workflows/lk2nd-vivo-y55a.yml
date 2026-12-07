@@ -2,6 +2,10 @@ name: lk2nd (vivo-y55a)
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - 'lk/msm8937-vivo-pd1613.dts'
+      - '.github/workflows/lk2nd-vivo-y55a.yml'
 
 jobs:
   build:
@@ -13,20 +17,40 @@ jobs:
       - name: Install toolchain
         run: |
           sudo apt-get update
-          sudo apt-get install -y gcc-arm-none-eabi make python3 python3-pyelftools device-tree-compiler git
+          sudo apt-get install -y \
+            gcc-arm-none-eabi make python3 python3-pyelftools \
+            device-tree-compiler libfdt1 git
 
-      - name: Build lk2nd (msm8952 target, includes msm8937)
+      - name: Build lk2nd with the vivo PD1613 device tree
         run: |
           set -euxo pipefail
           git clone --depth 1 https://github.com/msm8916-mainline/lk2nd lk2nd
           cd lk2nd
-          # Apply Cheip patch (may need adjustment for current lk2nd; see log if it fails)
+
+          # Device tree for the vivo Y55A (MSM8937, board-id 0x08 0x0d)
+          cp ../lk/msm8937-vivo-pd1613.dts \
+             lk2nd/device/dts/msm8952/msm8937-vivo-pd1613.dts
+
+          # Cheip fastboot/SD helpers (best effort; the msm8952 build works without them)
           git apply ../lk/cheip-sd.patch || true
-          # MSM8937/Snapdragon 430 devices are built under the lk2nd-msm8952 project
-          make TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8952 -j"$(nproc)"
+
+          # Build an image that contains only the PD1613 DTB, in both the
+          # appended-DTB area and the QCDT table, so the stock Vivo
+          # bootloader selects it instead of the generic msm8937-mtp entry.
+          make TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8952 \
+            LK2ND_ADTBS="msm8937-vivo-pd1613.dtb" \
+            LK2ND_QCDTBS="msm8937-vivo-pd1613.dtb" \
+            -j"$(nproc)"
+
           mkdir -p ../out
           cp build-lk2nd-msm8952/lk2nd.img ../out/lk2nd-msm8952.img
           ls -lh ../out
+
+      - name: Verify PD1613 DTB is inside the image
+        run: |
+          set -euxo pipefail
+          grep -a -q 'vivo,pd1613' out/lk2nd-msm8952.img
+          echo "PD1613 DTB found in out/lk2nd-msm8952.img"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4

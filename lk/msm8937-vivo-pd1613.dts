@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * vivo Y55A (PD1613) - Qualcomm MSM8937 (Snapdragon 430)
+ *
+ * Board information taken from the stock device tree:
+ *   qcom,msm-id   = <0x126 0x00>   (QCOM_ID_MSM8937)
+ *   qcom,board-id = <0x08 0x0d>    (MTP, board subtype 0x0d)
+ *
+ * This lets the stock Vivo bootloader select this DTB when starting lk2nd,
+ * instead of falling back to the generic msm8937-mtp entry (board-id 0x08 0x00).
+ */
+
+/dts-v1/;
+
+#include <skeleton64.dtsi>
+#include <lk2nd.dtsi>
+
+/ {
+	qcom,msm-id = <QCOM_ID_MSM8937 0x00>;
+	qcom,board-id = <0x08 0x0d>;
+};
+
+&lk2nd {
+	model = "vivo Y55A (PD1613)";
+	compatible = "vivo,pd1613";
+};
