@@ -7,6 +7,9 @@ on:
       - 'lk/msm8937-vivo-pd1613.dts'
       - '.github/workflows/lk2nd-vivo-y55a.yml'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-24.04
@@ -57,3 +60,17 @@ jobs:
         with:
           name: lk2nd-vivo-y55a
           path: out/lk2nd-msm8952.img
+
+      # Artifacts need a logged-in account to download. Publishing the finished
+      # image to a separate branch lets the phone computer fetch it with a plain
+      # `git clone` (the repository is public), no token required.
+      - name: Publish image to lk2nd-build branch
+        run: |
+          set -euxo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan lk2nd-build-tmp
+          git rm -rf . || true
+          git add -f out/lk2nd-msm8952.img
+          git commit -m "lk2nd build for vivo Y55A (${{ github.sha }})"
+          git push --force origin HEAD:lk2nd-build
