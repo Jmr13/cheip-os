@@ -46,15 +46,14 @@ jobs:
           # appended-DTB area and the QCDT table, so the stock Vivo
           # bootloader selects it instead of the generic msm8937-mtp entry.
           #
-          # We do NOT set LK2ND_FORCE_FASTBOOT here. Instead, the
-          # aboot-fastboot-fix.patch makes lk2nd goto fastboot after
-          # lk2nd_boot() finds no OS to boot. This lets lk2nd_boot() run
-          # first (which may initialize hardware that fastboot needs),
-          # and then enter fastboot mode instead of re-loading lk2nd
-          # from offset 0 (which loops forever).
+          # LK2ND_FORCE_FASTBOOT=1 makes lk2nd skip the normal boot path
+          # entirely and enter fastboot mode directly (after the Vivo
+          # bootloader verifies the signature). This avoids lk2nd_boot()
+          # trying to find an OS and returning, which caused the loop.
           make TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8952 \
             LK2ND_ADTBS="msm8937-vivo-pd1613.dtb" \
             LK2ND_QCDTBS="msm8937-vivo-pd1613.dtb" \
+            LK2ND_FORCE_FASTBOOT=1 \
             -j"$(nproc)"
 
           mkdir -p ../out
