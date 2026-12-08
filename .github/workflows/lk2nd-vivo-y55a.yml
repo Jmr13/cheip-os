@@ -5,6 +5,7 @@ on:
   push:
     paths:
       - 'lk/msm8937-vivo-pd1613.dts'
+      - 'lk/aboot-fastboot-fix.patch'
       - '.github/workflows/lk2nd-vivo-y55a.yml'
 
 permissions:
@@ -36,6 +37,10 @@ jobs:
 
           # Cheip fastboot/SD helpers (best effort; the msm8952 build works without them)
           git apply ../lk/cheip-sd.patch || true
+
+          # Fix: after lk2nd_boot() finds no OS, go to fastboot instead of
+          # re-loading lk2nd from the boot partition (which loops forever).
+          git apply ../lk/aboot-fastboot-fix.patch
 
           # Build an image that contains only the PD1613 DTB, in both the
           # appended-DTB area and the QCDT table, so the stock Vivo

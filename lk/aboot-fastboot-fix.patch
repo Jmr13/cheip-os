@@ -1,0 +1,15 @@
+diff --git a/app/aboot/aboot.c b/app/aboot/aboot.c
+index b44a5c2..5dc543d 100644
+--- a/app/aboot/aboot.c
++++ b/app/aboot/aboot.c
+@@ -5655,6 +5655,10 @@ normal_boot:
+ #if WITH_LK2ND_BOOT
+ 		if (!boot_into_recovery)
+ 			lk2nd_boot();
++		/* lk2nd_boot() returns only if no OS was found.
++		 * Go straight to fastboot instead of re-loading lk2nd
++		 * from the boot partition, which would loop forever. */
++		goto fastboot;
+ #endif
+ 
+ 		if (target_is_emmc_boot())
