@@ -1,0 +1,35 @@
+{
+  "name": "Vivo Y55A (PD1613)",
+  "codename": "vivo-pd1613",
+  "arch": "armv7",
+  "pmos_device": "qcom-msm8937",
+  "status": "port",
+  "maintainer": "Jmr13",
+  "works": [
+    "display",
+    "touch",
+    "usb",
+    "power-key",
+    "volume-keys",
+    "charging",
+    "battery"
+  ],
+  "missing": [
+    "gpu",
+    "audio",
+    "wifi",
+    "bluetooth",
+    "camera",
+    "flashlight",
+    "vibration",
+    "rotation",
+    "sensors",
+    "modem",
+    "gps",
+    "suspend",
+    "browser",
+    "youtube"
+  ],
+  "install": "emmc",
+  "notes": "Vivo Y55A (PD1613), MSM8937 (Snapdragon 430, 4x Cortex-A53 up to 1.4 GHz), 2 GB RAM, Android 6.0.1. qcom,msm-id = 0x126, qcom,board-id = 0x08 0x0d. Bootloader genuinely unlocked via vivo_bsp unlock_vivo. lk2nd-msm8952 sits in the first 512 KiB of the boot partition; Cheip OS rootfs goes to userdata. The Vivo bootloader verifies a boot-image signature, so lk2nd must be signed with a self-signed RSA key/cert in the same ASN.1 format (see scripts/). lk2nd is built with LK2ND_FORCE_FASTBOOT=1 so it enters fastboot directly instead of looping. Build the signed image with scripts/sign-lk2nd-vivo.py. Kernel: linux-postmarketos-qcom-msm8937. Maintenance: early port, lk2nd fastboot confirmed working; OS bring-up not started."
+}

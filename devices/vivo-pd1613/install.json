@@ -1,0 +1,87 @@
+{
+  "_": "Install steps for the Vivo Y55A (PD1613, MSM8937). lk2nd goes to the boot partition, Cheip OS to userdata. Android is replaced. The Vivo bootloader verifies a boot-image signature, so lk2nd must be signed with a self-signed RSA key/cert (see scripts/sign-lk2nd-vivo.py).",
+  "methods": {
+    "emmc": {
+      "name": {
+        "en": "Install to the internal memory (fastboot)",
+        "it": "Installa nella memoria interna (fastboot)"
+      },
+      "summary": {
+        "en": "Replaces Android. Signed lk2nd in the boot partition starts Cheip OS from the userdata partition.",
+        "it": "Sostituisce Android. lk2nd firmato nella partizione boot avvia Cheip OS dalla partizione userdata."
+      },
+      "requirements": {
+        "en": [
+          "Vivo Y55A (PD1613), Snapdragon 430 / MSM8937",
+          "Bootloader genuinely unlocked (vivo_bsp unlock_vivo, standard fastboot oem unlock does not work)",
+          "A USB data cable and fastboot on the computer",
+          "A backup: everything on the phone is erased",
+          "About 10 minutes"
+        ],
+        "it": [
+          "Vivo Y55A (PD1613), Snapdragon 430 / MSM8937",
+          "Bootloader sbloccato realmente (vivo_bsp unlock_vivo, fastboot oem unlock standard non funziona)",
+          "Un cavo USB dati e fastboot sul computer",
+          "Un backup: tutto quello che c'è sul telefono viene cancellato",
+          "Circa 10 minuti"
+        ]
+      },
+      "steps": [
+        {
+          "title": {
+            "en": "Back up the phone",
+            "it": "Fai il backup del telefono"
+          },
+          "body": {
+            "en": "Copy your photos, contacts and any important files to a computer or cloud storage. Everything on the phone will be erased.",
+            "it": "Copia foto, contatti e ogni file importante su un computer o su cloud storage. Tutto quello che c'è sul telefono verrà cancellato."
+          }
+        },
+        {
+          "title": {
+            "en": "Reboot into fastboot",
+            "it": "Riavvia in fastboot"
+          },
+          "body": {
+            "en": "With the phone off, hold Volume Down + Power through the reboot until the FASTBOOT screen appears. Then plug the USB cable into the computer. If the phone is in Android, use: adb reboot bootloader",
+            "it": "A telefono spento, tieni premuto Volume Giù + Accensione durante il riavvio finché non compare la schermata FASTBOOT. Poi collega il cavo USB al computer. Se il telefono è in Android: adb reboot bootloader"
+          }
+        },
+        {
+          "title": {
+            "en": "Flash signed lk2nd to the boot partition",
+            "it": "Scrivi lk2nd firmato nella partizione boot"
+          },
+          "body": {
+            "en": "Run: fastboot flash boot lk2nd-signed.img. This replaces Android's boot image; the phone will no longer start Android after this step.",
+            "it": "Esegui: fastboot flash boot lk2nd-signed.img. Questo sostituisce l'immagine boot di Android; dopo questo passo il telefono non avvia più Android."
+          }
+        },
+        {
+          "title": {
+            "en": "Flash Cheip OS to userdata",
+            "it": "Scrivi Cheip OS in userdata"
+          },
+          "body": {
+            "en": "Run: cat vivo-pd1613.img | adb shell -T \"dd of=/dev/block/platform/7824900.sdhci/by-name/userdata bs=4M\". About two minutes. Then fastboot reboot.",
+            "it": "Esegui: cat vivo-pd1613.img | adb shell -T \"dd of=/dev/block/platform/7824900.sdhci/by-name/userdata bs=4M\". Circa due minuti. Poi fastboot reboot."
+          }
+        },
+        {
+          "title": {
+            "en": "Boot Cheip OS",
+            "it": "Avvia Cheip OS"
+          },
+          "body": {
+            "en": "The phone reboots. Vivo's bootloader verifies the signed lk2nd, lk2nd enters fastboot mode, then chainloads Cheip OS from userdata.",
+            "it": "Il telefono si riavvia. Il bootloader di Vivo verifica l'lk2nd firmato, lk2nd entra in modalità fastboot, poi carica Cheip OS da userdata."
+          }
+        }
+      ],
+      "revert": {
+        "en": "Flash the stock boot.img backup to the boot partition and restore your Android backup, or flash a stock ROM from Vivo recovery.",
+        "it": "Flascia il backup stock boot.img nella partizione boot e ripristina il backup di Android, o flascia una ROM stock dalla recovery di Vivo."
+      }
+    }
+  }
+}
