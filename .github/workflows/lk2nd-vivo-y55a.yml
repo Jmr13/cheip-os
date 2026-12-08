@@ -40,9 +40,16 @@ jobs:
           # Build an image that contains only the PD1613 DTB, in both the
           # appended-DTB area and the QCDT table, so the stock Vivo
           # bootloader selects it instead of the generic msm8937-mtp entry.
+          #
+          # LK2ND_FORCE_FASTBOOT=1 makes lk2nd enter fastboot mode directly
+          # instead of trying to boot Android from the 512 KiB offset (which
+          # loops because lk2nd doesn't know how to hand off to the stock
+          # boot image yet). This gives us USB fastboot access to install
+          # Cheip OS.
           make TOOLCHAIN_PREFIX=arm-none-eabi- lk2nd-msm8952 \
             LK2ND_ADTBS="msm8937-vivo-pd1613.dtb" \
             LK2ND_QCDTBS="msm8937-vivo-pd1613.dtb" \
+            LK2ND_FORCE_FASTBOOT=1 \
             -j"$(nproc)"
 
           mkdir -p ../out
