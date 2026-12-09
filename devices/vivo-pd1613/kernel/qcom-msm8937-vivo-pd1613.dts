@@ -166,9 +166,14 @@
 		#size-cells = <2>;
 		ranges;
 
-		/* TODO: Qualcomm GCC clock controller (qcom,gcc-8937)
-		 * Does not exist in mainline Linux yet.
-		 * Needed for all clock-based drivers. */
+		gcc: qcom,gcc-8937@1800000 {
+			compatible = "qcom,gcc-msm8937", "qcom,gcc-8937";
+			reg = <0x0 0x1800000 0x0 0x80000>;
+			#clock-cells = <1>;
+			#reset-cells = <1>;
+			linux,phandle = <&gcc>;
+			phandle = <&gcc>;
+		};
 
 		/* TODO: Qualcomm TLMM pinctrl (qcom,msm8937-pinctrl)
 		 * Does not exist in mainline Linux yet.
@@ -203,7 +208,6 @@
 
 /*
  * TODO: Add device nodes once mainline drivers exist:
- * - qcom,gcc-8937 clock controller
  * - qcom,msm8937-pinctrl / TLMM
  * - qcom,spmi + PMI8950 PMIC (regulators, charging, battery)
  * - qualcomm,sdhci (eMMC on sdc1)
