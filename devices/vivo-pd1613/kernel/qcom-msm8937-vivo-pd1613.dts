@@ -1,0 +1,217 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Device Tree for Vivo Y55A (PD1613) - Qualcomm MSM8937 (Snapdragon 430)
+ *
+ * This is a STARTING POINT for mainline Linux support. MSM8937 is not yet
+ * supported by upstream Linux, so this DTS references SoC-level bindings
+ * (GCC clocks, TLMM pinctrl, SPMI, etc.) that do not exist in mainline yet.
+ *
+ * Hardware facts from the stock Android DTB (MSM8937-PMI8950 MTP PD1613):
+ *   qcom,msm-id   = 0x126
+ *   qcom,board-id = 0x08 0x0d
+ *   PMIC          = PMI8950 (0x10019) + PM8950 (0x10011)
+ *   CPUs          = 8x ARM Cortex-A53 (cluster0: 0-3, cluster1: 4-7)
+ *   Memory        = 2 GB at 0x80000000
+ *   Display       = DSI panel via MDSS (MDP at 0x1a00000)
+ *   Storage       = eMMC on SDC1 (0x7824900)
+ *   GPU           = Adreno (KGSL at 0x1c00000)
+ *   USB           = HS-USB
+ */
+
+/dts-v1/;
+
+/ {
+	model = "Vivo Y55A (PD1613)";
+	compatible = "vivo,pd1613", "qcom,msm8937-mtp", "qcom,msm8937";
+
+	qcom,msm-id = <0x126 0x00>;
+	qcom,board-id = <0x08 0x0d>;
+	qcom,pmic-id = <0x10019 0x10011 0x00 0x00>;
+
+	interrupt-parent = <&intc>;
+
+	aliases {
+		/* TODO: uncomment once sdc1 and blsp_uart2 nodes exist */
+		// mmc0 = &sdc1;   /* eMMC */
+		// serial0 = &blsp_uart2;
+	};
+
+	chosen {
+		// stdout-path = "serial0";  /* TODO: uncomment once blsp_uart2 exists */
+	};
+
+	cpus {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		cpu-map {
+			cluster0 {
+				core0 { cpu = <0>; };
+				core1 { cpu = <1>; };
+				core2 { cpu = <2>; };
+				core3 { cpu = <3>; };
+			};
+			cluster1 {
+				core0 { cpu = <4>; };
+				core1 { cpu = <5>; };
+				core2 { cpu = <6>; };
+				core3 { cpu = <7>; };
+			};
+		};
+
+		cpu0: cpu@0 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <0>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache0>;
+		};
+
+		cpu1: cpu@1 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <1>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache0>;
+		};
+
+		cpu2: cpu@2 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <2>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache0>;
+		};
+
+		cpu3: cpu@3 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <3>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache0>;
+		};
+
+		cpu4: cpu@4 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <4>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache1>;
+		};
+
+		cpu5: cpu@5 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <5>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache1>;
+		};
+
+		cpu6: cpu@6 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <6>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache1>;
+		};
+
+		cpu7: cpu@7 {
+			device_type = "cpu";
+			compatible = "arm,cortex-a53";
+			reg = <7>;
+			enable-method = "psci";
+			next-level-cache = <&l2_cache1>;
+		};
+
+		l2_cache0: l2-cache0 {
+			compatible = "cache";
+		};
+
+		l2_cache1: l2-cache1 {
+			compatible = "cache";
+		};
+	};
+
+	memory {
+		device_type = "memory";
+		reg = <0x0 0x80000000 0x0 0x80000000>; /* 2 GB */
+	};
+
+	psci {
+		compatible = "arm,psci-0.2";
+		method = "smc";
+	};
+
+	timer {
+		compatible = "arm,armv8-timer";
+		interrupts = <13 0x04 0xf08>,
+			     <14 0x04 0xf08>,
+			     <11 0x04 0xf08>,
+			     <10 0x04 0xf08>;
+	};
+
+	intc: interrupt-controller {
+		compatible = "arm,gic-400";
+		#interrupt-cells = <3>;
+		interrupt-controller;
+		reg = <0x0 0x0000 0x0 0x1000>,
+		      <0x0 0x10000 0x0 0x2000>,
+		      <0x0 0x12000 0x0 0x1000>,
+		      <0x0 0x13000 0x0 0x1000>;
+	};
+
+	soc {
+		compatible = "simple-bus";
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/* TODO: Qualcomm GCC clock controller (qcom,gcc-8937)
+		 * Does not exist in mainline Linux yet.
+		 * Needed for all clock-based drivers. */
+
+		/* TODO: Qualcomm TLMM pinctrl (qcom,msm8937-pinctrl)
+		 * Does not exist in mainline Linux yet.
+		 * Needed for GPIO/pinmux. */
+
+		/* TODO: Qualcomm SPMI bus + PMI8950 PMIC
+		 * Needed for regulators, charging, battery. */
+
+		/* sdc1: eMMC storage (qualcomm,sdhci)
+		 * Base address from stock DTB: 0x7824900 (sdc1)
+		 * Driver: mmc-sdhci-msm (not yet mainline for MSM8937) */
+
+		/* usb: HS-USB controller
+		 * Driver: usb_dwc3_qcom (not yet mainline for MSM8937) */
+
+		/* blsp_uart2: console UART
+		 * Driver: msm_serial (not yet mainline for MSM8937) */
+
+		/* kgsl-3d0: Adreno GPU at 0x1c00000
+		 * Driver: msm_kgsl (not yet mainline for MSM8937) */
+
+		/* mdss_mdp: display pipeline at 0x1a00000
+		 * Driver: msm_drm (not yet mainline for MSM8937) */
+	};
+};
+
+/*
+ * TODO: Add per-CPU voltage regulators once PMIC (PMI8950) support exists.
+ * &cpu0 { cpu-supply = <&vdd_cpu0>; };
+ * ...
+ */
+
+/*
+ * TODO: Add device nodes once mainline drivers exist:
+ * - qcom,gcc-8937 clock controller
+ * - qcom,msm8937-pinctrl / TLMM
+ * - qcom,spmi + PMI8950 PMIC (regulators, charging, battery)
+ * - qualcomm,sdhci (eMMC on sdc1)
+ * - usb_dwc3_qcom (HS-USB)
+ * - msm_serial (BLSP UART console)
+ * - msm_kgsl (Adreno GPU)
+ * - msm_drm / mdss (DSI display)
+ * - wcn36xx / cnss (Wi-Fi + Bluetooth)
+ * - qcom-tsens (thermal sensors)
+ * - qcom,cpufreq (CPU frequency scaling)
+ */
