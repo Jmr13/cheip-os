@@ -4,7 +4,11 @@
  *
  * This is a STARTING POINT for mainline Linux support. MSM8937 is not yet
  * supported by upstream Linux, so this DTS references SoC-level bindings
- * (GCC clocks, TLMM pinctrl, SPMI, etc.) that do not exist in mainline yet.
+ * that are being added incrementally:
+ *   - GCC clock driver    (kernel-patches/drivers/clk/qcom/gcc-msm8937.c)
+ *   - TLMM pinctrl driver (kernel-patches/drivers/pinctrl/qcom/pinctrl-msm8917.c)
+ *   - SPMI/PMIC drivers   (mainline: spmi-pmic-arb.c, qcom-spmi-pmic.c,
+ *                          qcom_spmi-regulator.c)
  *
  * Hardware facts from the stock Android DTB (MSM8937-PMI8950 MTP PD1613):
  *   qcom,msm-id   = 0x126
@@ -187,8 +191,88 @@
 			phandle = <&tlmm>;
 		};
 
-		/* TODO: Qualcomm SPMI bus + PMI8950 PMIC
-		 * Needed for regulators, charging, battery. */
+		spmi: spmi@200f000 {
+			compatible = "qcom,spmi-pmic-arb";
+			reg = <0x0 0x200f000 0x0 0x1000>,
+			      <0x0 0x2400000 0x0 0x800000>,
+			      <0x0 0x2c00000 0x0 0x800000>,
+			      <0x0 0x3800000 0x0 0x200000>,
+			      <0x0 0x200a000 0x0 0x2100>;
+			reg-names = "core", "chnls", "obsrvr", "intr", "cnfg";
+			interrupt-names = "periph_irq";
+			interrupts = <0 190 0>;
+			qcom,channel = <0>;
+			qcom,ee = <0>;
+			#interrupt-cells = <3>;
+			interrupt-controller;
+			#address-cells = <1>;
+			#size-cells = <0>;
+			cell-index = <0>;
+
+			pm8937: qcom,pm8937@1 {
+				compatible = "qcom,pm8937";
+				reg = <1>;
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				pm8937_regulators: regulators {
+					compatible = "qcom,pm8937-regulators";
+
+					s1 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <1225000>;
+					};
+					s3 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <1225000>;
+					};
+					s5 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <1225000>;
+					};
+					l1 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <4575000>;
+					};
+					l2 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <4575000>;
+					};
+				};
+			};
+
+			pmi8950: qcom,pmi8950@2 {
+				compatible = "qcom,pmi8950";
+				reg = <2>;
+				#address-cells = <1>;
+				#size-cells = <1>;
+
+				pmi8950_regulators: regulators {
+					compatible = "qcom,pm8950-regulators";
+
+					s1 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <1225000>;
+					};
+					s3 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <1225000>;
+					};
+					s5 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <1225000>;
+					};
+					l1 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <4575000>;
+					};
+					l2 {
+						regulator-min-microvolt = <600000>;
+						regulator-max-microvolt = <4575000>;
+					};
+				};
+			};
+		};
 
 		/* sdc1: eMMC storage (qualcomm,sdhci)
 		 * Base address from stock DTB: 0x7824900 (sdc1)
@@ -216,7 +300,6 @@
 
 /*
  * TODO: Add device nodes once mainline drivers exist:
- * - qcom,spmi + PMI8950 PMIC (regulators, charging, battery)
  * - qualcomm,sdhci (eMMC on sdc1)
  * - usb_dwc3_qcom (HS-USB)
  * - msm_serial (BLSP UART console)
