@@ -175,9 +175,17 @@
 			phandle = <&gcc>;
 		};
 
-		/* TODO: Qualcomm TLMM pinctrl (qcom,msm8937-pinctrl)
-		 * Does not exist in mainline Linux yet.
-		 * Needed for GPIO/pinmux. */
+		tlmm: pinctrl@1000000 {
+			compatible = "qcom,msm8937-pinctrl";
+			reg = <0x0 0x1000000 0x0 0x300000>;
+			interrupts = <0 208 0>;
+			gpio-controller;
+			#gpio-cells = <2>;
+			interrupt-controller;
+			#interrupt-cells = <2>;
+			linux,phandle = <&tlmm>;
+			phandle = <&tlmm>;
+		};
 
 		/* TODO: Qualcomm SPMI bus + PMI8950 PMIC
 		 * Needed for regulators, charging, battery. */
@@ -208,7 +216,6 @@
 
 /*
  * TODO: Add device nodes once mainline drivers exist:
- * - qcom,msm8937-pinctrl / TLMM
  * - qcom,spmi + PMI8950 PMIC (regulators, charging, battery)
  * - qualcomm,sdhci (eMMC on sdc1)
  * - usb_dwc3_qcom (HS-USB)
