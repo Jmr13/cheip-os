@@ -1,6 +1,6 @@
 # Vivo Y55A (`vivo-pd1613`)
 
-Vivo Y55A (PD1613), MSM8937 (Snapdragon 430, 4x Cortex-A53 up to 1.4 GHz),
+Vivo Y55A (PD1613), MSM8937 (Snapdragon 430, 8x Cortex-A53 up to 1.4 GHz),
 2 GB RAM, Android 6.0.1, Funtouch OS 2.6.
 
 - `qcom,msm-id = 0x126`, `qcom,board-id = 0x08 0x0d`
@@ -24,6 +24,32 @@ The short form:
 
 Needs an unlocked bootloader and `fastboot` on the computer.
 
+## Kernel and device tree
+
+MSM8937 support is upstream: the GCC driver landed in Linux 6.18 and
+`msm8937.dtsi` / `pm8937.dtsi` / `pmi8950.dtsi` in 6.19. postmarketOS ships
+that as `linux-postmarketos-qcom-msm89x7` (7.1.3) under the generic
+`qcom-msm89x7` device package.
+
+[`kernel/msm8937-vivo-pd1613.dts`](kernel/msm8937-vivo-pd1613.dts) is the
+board device tree. It only adds what is specific to this phone on top of the
+upstream DTSIs:
+
+- board compatible, `qcom,msm-id` / `qcom,board-id`, `mmc0` alias
+- eMMC (`sdhc_1`): `vmmc = pm8937_l8` (2.85-2.90 V),
+  `vqmmc = pm8937_l5` (1.80 V)
+- Volume Up on TLMM GPIO 91 (active low), Volume Down on PM8937 RESIN
+- a simple framebuffer for the stock `0x90000000` splash region, replaced by
+  lk2nd when booting with `lk2nd.pass-simplefb`
+
+How to compile it in a kernel tree, and how to check it with just `cpp` and
+`dtc`, is in [`kernel/README.md`](kernel/README.md). It compiles cleanly
+against `msm89x7-mainline/linux` `v7.1.3-r1`.
+
+The former `kernel-patches/` folder (hand-written GCC, pinctrl and clock/reset
+bindings) was removed. Upstream now provides those drivers and bindings, with
+the correct SDCC1 register offsets and clock/reset IDs.
+
 ## What's here
 
 - [`device.json`](device.json) — metadata, what works / what's missing.
@@ -32,6 +58,7 @@ Needs an unlocked bootloader and `fastboot` on the computer.
   patch, and `LK2ND_FORCE_FASTBOOT=1`; then signs it with
   `scripts/sign-lk2nd-vivo.py`.
 - [`install.json`](install.json) — the install flow for the web installer.
+- [`kernel/`](kernel/) — mainline board DTS and build notes.
 - [`scripts/sign-lk2nd-vivo.py`](../scripts/sign-lk2nd-vivo.py) — signs an
   lk2nd image in Vivo's signature format (SHA-256 of image + AUTH_ATTR,
   RSA-PKCS#1v1.5, embedded self-signed cert).
@@ -42,9 +69,18 @@ Needs an unlocked bootloader and `fastboot` on the computer.
 
 ## Status
 
-Early port. lk2nd fastboot confirmed working (signed image passes Vivo's
-boot verification, partitions are writable through lk2nd fastboot). Cheip OS
-bring-up (kernel, rootfs, display, etc.) has not started.
+Early port. lk2nd fastboot is confirmed working (the signed image passes
+Vivo's boot verification and partitions are writable through lk2nd
+fastboot). No Cheip OS boot yet.
+
+Next steps:
+
+1. Build an **aarch64** Cheip OS image. The shell is only built for armv7
+   today; the MSM8937 kernel is arm64.
+2. Bring up the nt35521 DSI panel and the touch controller. Stock DTB data:
+   nt35521 720x1280 video-mode panel, `qcom,mdss-dsi-bpp = 24`, WLED
+   backlight on PMI8950.
+3. Then USB, battery/charging, Wi-Fi/BT and the rest in the usual order.
 
 Revert: flash the stock `boot.img` backup to the `boot` partition and
 restore your Android backup, or flash a stock ROM from Vivo recovery.

@@ -1,0 +1,160 @@
+// SPDX-License-Identifier: BSD-3-Clause
+/*
+ * Vivo Y55A (PD1613) - Qualcomm MSM8937 (Snapdragon 430)
+ *
+ * Mainline board device tree. Requires Linux >= 6.19, the first release
+ * with arch/arm64/boot/dts/qcom/msm8937.dtsi. Most of the hardware is
+ * described by the upstream msm8937/pm8937/pmi8950 DTSIs; this file only
+ * carries what is specific to this board.
+ *
+ * Values taken from the stock Android DTB (MSM8937-PMI8950 MTP PD1613):
+ *   qcom,msm-id   = <0x126 0x00>  (QCOM_ID_MSM8937)
+ *   qcom,board-id = <0x08 0x0d>   (MTP, board subtype 0x0d)
+ *   display       = nt35521 720p video-mode DSI panel, 720x1280
+ *   eMMC (SDC1)   = vmmc pm8937_l8 (2.85-2.90 V), vqmmc pm8937_l5 (1.80 V)
+ *   volume up     = TLMM GPIO 91, active low
+ *   volume down   = PM8937 RESIN
+ */
+
+/dts-v1/;
+
+#include <dt-bindings/arm/qcom,ids.h>
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/input/linux-event-codes.h>
+
+#include "msm8937.dtsi"
+#include "pm8937.dtsi"
+#include "pmi8950.dtsi"
+
+/ {
+	model = "Vivo Y55A (PD1613)";
+	compatible = "vivo,pd1613", "qcom,msm8937";
+	chassis-type = "handset";
+
+	qcom,msm-id = <QCOM_ID_MSM8937 0x00>;
+	qcom,board-id = <0x08 0x0d>;
+
+	aliases {
+		mmc0 = &sdhc_1;
+	};
+
+	chosen {
+		#address-cells = <2>;
+		#size-cells = <2>;
+		ranges;
+
+		/*
+		 * The stock bootloader keeps its splash framebuffer in the
+		 * 20 MiB "splash" region at 0x90000000. lk2nd rewrites this
+		 * node (and reserves its memory) when booted with
+		 * lk2nd.pass-simplefb; the values below are the fallback for
+		 * a handover without lk2nd.
+		 */
+		stdout-path = "framebuffer0";
+
+		framebuffer0: framebuffer@90000000 {
+			compatible = "simple-framebuffer";
+			reg = <0x0 0x90000000 0x0 (720 * 1280 * 4)>;
+			width = <720>;
+			height = <1280>;
+			stride = <(720 * 4)>;
+			format = "x8r8g8b8";
+
+			clocks = <&gcc GCC_MDSS_AHB_CLK>,
+				 <&gcc GCC_MDSS_AXI_CLK>,
+				 <&gcc GCC_MDSS_VSYNC_CLK>,
+				 <&gcc GCC_MDSS_MDP_CLK>,
+				 <&gcc GCC_MDSS_BYTE0_CLK>,
+				 <&gcc GCC_MDSS_PCLK0_CLK>,
+				 <&gcc GCC_MDSS_ESC0_CLK>;
+			power-domains = <&gcc MDSS_GDSC>;
+		};
+	};
+
+	vph_pwr: vph-pwr-regulator {
+		compatible = "regulator-fixed";
+		regulator-name = "vph_pwr";
+		regulator-min-microvolt = <3700000>;
+		regulator-max-microvolt = <3700000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	gpio-keys {
+		compatible = "gpio-keys";
+
+		pinctrl-0 = <&gpio_keys_default>;
+		pinctrl-names = "default";
+
+		key-volup {
+			label = "Volume Up";
+			linux,code = <KEY_VOLUMEUP>;
+			gpios = <&tlmm 91 GPIO_ACTIVE_LOW>;
+			debounce-interval = <15>;
+		};
+	};
+
+	reserved-memory {
+		framebuffer_mem: framebuffer@90000000 {
+			reg = <0x0 0x90000000 0x0 (720 * 1280 * 4)>;
+			no-map;
+		};
+	};
+};
+
+&pm8937_resin {
+	linux,code = <KEY_VOLUMEDOWN>;
+
+	status = "okay";
+};
+
+&rpm_requests {
+	regulators-0 {
+		compatible = "qcom,rpm-pm8937-regulators";
+
+		vdd_s4-supply = <&vph_pwr>;
+		vdd_l4_l5_l6_l7_l16-supply = <&pm8937_s4>;
+		vdd_l8_l11_l12_l17_l22-supply = <&vph_pwr>;
+
+		pm8937_s4: s4 {
+			regulator-min-microvolt = <2050000>;
+			regulator-max-microvolt = <2050000>;
+		};
+
+		/* SDC1 I/O (1.8 V) */
+		pm8937_l5: l5 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
+		/* SDC1 card power (2.85-2.90 V) */
+		pm8937_l8: l8 {
+			regulator-min-microvolt = <2850000>;
+			regulator-max-microvolt = <2900000>;
+		};
+	};
+};
+
+&sdhc_1 {
+	vmmc-supply = <&pm8937_l8>;
+	vqmmc-supply = <&pm8937_l5>;
+
+	status = "okay";
+};
+
+&sleep_clk {
+	clock-frequency = <32768>;
+};
+
+&tlmm {
+	gpio_keys_default: gpio-keys-default-state {
+		pins = "gpio91";
+		function = "gpio";
+		drive-strength = <2>;
+		bias-pull-up;
+	};
+};
+
+&xo_board {
+	clock-frequency = <19200000>;
+};
