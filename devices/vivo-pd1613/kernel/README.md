@@ -2,12 +2,24 @@
 
 `msm8937-vivo-pd1613.dts` is the mainline board device tree. It includes the
 upstream `msm8937.dtsi`, `pm8937.dtsi` and `pmi8950.dtsi`; only PD1613 data
-(compatible, board IDs, eMMC regulators, keys, simple framebuffer) lives here.
+(compatible, board IDs, regulators, keys, simple framebuffer, DSI panel,
+WLED backlight and touch) lives here.
 
 Needs Linux **6.19 or newer**: that is the first release with
 `arch/arm64/boot/dts/qcom/msm8937.dtsi`. postmarketOS ships it as
 `linux-postmarketos-qcom-msm89x7` (7.1.3) in the generic `qcom-msm89x7`
 device package.
+
+## Patches
+
+| Patch | What it adds |
+| --- | --- |
+| `0001-drm-panel-add-vivo-pd1613-nt35521s-boe.patch` | BOE NT35521S 720p video-mode panel driver, wired into `drivers/gpu/drm/panel/msm89x7-generated` (Kconfig + Makefile). |
+
+The driver is a cleaned-up output of
+[linux-mdss-dsi-panel-driver-generator](https://github.com/z3ntu/linux-mdss-dsi-panel-driver-generator)
+using the mainline msm89x7 API (`devm_drm_panel_alloc`,
+`mipi_dsi_*_multi`, `prepare_prev_first`, `drm_panel_of_backlight`).
 
 ## Try it in a kernel tree
 
@@ -17,12 +29,14 @@ cp devices/vivo-pd1613/kernel/msm8937-vivo-pd1613.dts \
    "$KERNEL/arch/arm64/boot/dts/qcom/"
 echo 'dtb-$(CONFIG_ARCH_QCOM) += msm8937-vivo-pd1613.dtb' \
    >> "$KERNEL/arch/arm64/boot/dts/qcom/Makefile"
+git -C "$KERNEL" apply \
+   "$PWD"/devices/vivo-pd1613/kernel/0001-*.patch
 make -C "$KERNEL" ARCH=arm64 LLVM=1 qcom/msm8937-vivo-pd1613.dtb
 ```
 
 The DTB lands in `arch/arm64/boot/dts/qcom/`. With pmbootstrap, build the
-`linux-postmarketos-qcom-msm89x7` package and add the DTS + Makefile line to
-its kernel tree before compiling.
+`linux-postmarketos-qcom-msm89x7` package and add the DTS, the Makefile line
+and the panel patch to its kernel tree before compiling.
 
 ## Validate without a toolchain
 
@@ -51,3 +65,31 @@ come from upstream and are expected.
 - The old hand-written GCC/pinctrl/binding patches lived in `kernel-patches/`
   and were removed: Linux 6.18 added the GCC MSM8937 driver and 6.19 the
   DTSI, so upstream now provides them.
+
+### Display
+
+- Panel: BOE NT35521S, 720x1280, 3 DSI lanes, RGB888, burst video mode,
+  60 Hz, 65x115 mm. Reset is TLMM GPIO 60 (active low); the stock sequence
+  is high/low/high with 5/5/20 ms delays.
+- `&mdss_dsi0` uses `vdda = pm8937_l2` (1.2 V PLL) and
+  `vddio = pm8937_l6` (1.8 V). The panel itself takes `vdd = pm8937_l17`
+  (2.85 V), `vddio = pm8937_l6`, and `vsp`/`vsn` from the PMI8950
+  LAB/IBB regulators.
+- Backlight is the PMI8950 WLED: 2 strings, 20 mA, 29.5 V OVP, CABC on.
+
+### Touch
+
+- Goodix GT970 at I²C address `0x14` on BLSP2 QUP2 at 400 kHz. Reset is
+  TLMM GPIO 64 (active high, pulsed low by the driver during reset), the
+  interrupt line is GPIO 65.
+- The stock tree calls the bus `i2c_6`, which is BLSP2 QUP2. Upstream
+  `msm8937.dtsi` only describes that QUP as SPI (`blsp2_spi2`), so the board
+  DTS adds an `i2c@7af6000` node and leaves the SPI node disabled.
+- The node is described as `goodix,gt911` because that is the closest
+  documented compatible and the vendor configuration block is the 186-byte
+  GT911 format. The driver still selects its register layout from the chip
+  ID reported over I²C; if the GT970 reports `"970"`, add a `"970"` entry to
+  `goodix_chip_ids[]` so it uses `gt911_chip_data` instead of falling back
+  to the 240-byte GT9x layout.
+- `AVDD28` is a fixed 2.8 V rail gated by TLMM GPIO 21 (the vendor's
+  `goodix,vdd-gpio`); `VDDIO` is `pm8937_l6`.
