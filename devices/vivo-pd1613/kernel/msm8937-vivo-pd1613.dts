@@ -12,7 +12,8 @@
  *   qcom,board-id = <0x08 0x0d>   (MTP, board subtype 0x0d)
  *   display       = nt35521 720p video-mode DSI panel, 720x1280
  *   touch         = Goodix GT970 on BLSP2 QUP2 (I2C), addr 0x14
- *   USB           = 28nm femtophy + ChipIdea, peripheral/gadget for now
+ *   USB           = 28nm femtophy + ChipIdea, OTG via the PMI8950 charger
+ *   battery       = 2650 mAh, 4.38 V float, PMI8950 SMB charger + fuel gauge
  *   eMMC (SDC1)   = vmmc pm8937_l8 (2.85-2.90 V), vqmmc pm8937_l5 (1.80 V)
  *   volume up     = TLMM GPIO 91, active low
  *   volume down   = PM8937 RESIN
@@ -99,12 +100,22 @@
 	};
 
 	/*
-	 * The PMI8950 charger drives USB role detection once it is enabled.
-	 * Until that (and the battery) is brought up, keep the controller in
-	 * peripheral mode with a dummy extcon so gadget mode works.
+	 * Battery characteristics from the stock PD1613 DTB. The vendor ships
+	 * two interchangeable 2650 mAh packs (ATL and LG) with the same
+	 * profile, so a single static description is safe here.
+	 *
+	 * The charger uses the 4.38 V float voltage, 1.6 A current limit and
+	 * 180 mA termination threshold. The mainline fuel gauge has no vendor
+	 * calibration blob, so the reported state-of-charge is approximate.
 	 */
-	usb_vbus: extcon-usb-dummy {
-		compatible = "linux,extcon-usb-dummy";
+	battery: battery {
+		compatible = "simple-battery";
+
+		charge-full-design-microamp-hours = <2650000>;
+		constant-charge-current-max-microamp = <1600000>;
+		voltage-min-design-microvolt = <3400000>;
+		voltage-max-design-microvolt = <4380000>;
+		charge-term-current-microamp = <180000>;
 	};
 
 	gpio-keys {
@@ -209,8 +220,9 @@
 };
 
 &usb {
-	dr_mode = "peripheral";
-	extcon = <&usb_vbus>;
+	dr_mode = "otg";
+	extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>;
+	vbus-supply = <&otg_vbus>;
 
 	status = "okay";
 };
@@ -285,6 +297,19 @@
 	qcom,cabc;
 	qcom,current-limit-microamp = <20000>;
 	qcom,ovp-millivolt = <29500>;
+
+	status = "okay";
+};
+
+&pmi8950_smbcharger {
+	monitored-battery = <&battery>;
+
+	status = "okay";
+};
+
+&pmi8950_fg {
+	monitored-battery = <&battery>;
+	power-supplies = <&pmi8950_smbcharger>;
 
 	status = "okay";
 };

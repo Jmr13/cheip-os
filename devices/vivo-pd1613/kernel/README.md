@@ -3,7 +3,7 @@
 `msm8937-vivo-pd1613.dts` is the mainline board device tree. It includes the
 upstream `msm8937.dtsi`, `pm8937.dtsi` and `pmi8950.dtsi`; only PD1613 data
 (compatible, board IDs, regulators, keys, simple framebuffer, DSI panel,
-WLED backlight and touch) lives here.
+WLED backlight, touch, USB, the PMI8950 charger and the battery) lives here.
 
 Needs Linux **6.19 or newer**: that is the first release with
 `arch/arm64/boot/dts/qcom/msm8937.dtsi`. postmarketOS ships it as
@@ -99,14 +99,26 @@ come from upstream and are expected.
 - USB 2.0 high-speed through the internal 28nm femtophy (`&usb_hs_phy`) and
   the ChipIdea controller (`&usb`). PHY rails: `vdd = pm8937_l2` (1.2 V),
   `vdda1p8 = pm8937_l7` (1.8 V), `vdda3p3 = pm8937_l13` (3.075 V).
-- Stock runs the port in OTG mode with ID detection on TLMM GPIO 45 and the
-  PMI8950 SMB charger. Until that charger/battery is brought up, the
-  controller is kept in `peripheral` mode with a dummy extcon
-  (`linux,extcon-usb-dummy`) so gadget mode (adb, USB networking) works
-  without a battery driver.
-- When charging lands, switch to `dr_mode = "otg"`, replace the dummy with
-  `extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>;` and add
-  `vbus-supply = <&otg_vbus>;`.
-- Needs `CONFIG_USB_CHIPIDEA_MSM`, `CONFIG_PHY_QCOM_USB_HS_28NM` and
-  `CONFIG_EXTCON_USB_DUMMY`; all are already `=y` in the postmarketOS
-  msm89x7 kernel config.
+- The port runs in OTG mode. Role and VBUS detection come from the PMI8950
+  SMB charger (`extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>`,
+  `vbus-supply = <&otg_vbus>`), so host mode and gadget mode (adb, USB
+  networking) work from the same cable.
+- Needs `CONFIG_USB_CHIPIDEA_MSM`, `CONFIG_PHY_QCOM_USB_HS_28NM`,
+  `CONFIG_CHARGER_QCOM_SMBCHG` and `CONFIG_USB_ROLE_SWITCH`; all are already
+  `=y` in the postmarketOS msm89x7 kernel config.
+
+### Battery and charging
+
+- The stock PD1613 uses one 2650 mAh pack (ATL or LG, same profile). It is
+  described as a `simple-battery` with the vendor values: 4.38 V float,
+  3.4 V cutoff, 1.6 A maximum charge current and 180 mA termination.
+- `&pmi8950_smbcharger` (switch-mode charger) and `&pmi8950_fg` (fuel gauge)
+  consume that node through `monitored-battery = <&battery>`; the gauge also
+  takes `power-supplies = <&pmi8950_smbcharger>`.
+- Needs `CONFIG_CHARGER_QCOM_SMBCHG` and `CONFIG_BATTERY_PMI8994_FG` (both
+  `=y` in the postmarketOS config). Charging is bounded by the charger's
+  float voltage and current limit, so the missing vendor FG calibration blob
+  only makes the reported state-of-charge approximate; it does not affect
+  charge safety.
+- `dr_mode = "otg"` and the `otg_vbus` regulator depend on this charger, so
+  USB and charging are enabled together.
