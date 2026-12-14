@@ -93,3 +93,20 @@ come from upstream and are expected.
   to the 240-byte GT9x layout.
 - `AVDD28` is a fixed 2.8 V rail gated by TLMM GPIO 21 (the vendor's
   `goodix,vdd-gpio`); `VDDIO` is `pm8937_l6`.
+
+### USB
+
+- USB 2.0 high-speed through the internal 28nm femtophy (`&usb_hs_phy`) and
+  the ChipIdea controller (`&usb`). PHY rails: `vdd = pm8937_l2` (1.2 V),
+  `vdda1p8 = pm8937_l7` (1.8 V), `vdda3p3 = pm8937_l13` (3.075 V).
+- Stock runs the port in OTG mode with ID detection on TLMM GPIO 45 and the
+  PMI8950 SMB charger. Until that charger/battery is brought up, the
+  controller is kept in `peripheral` mode with a dummy extcon
+  (`linux,extcon-usb-dummy`) so gadget mode (adb, USB networking) works
+  without a battery driver.
+- When charging lands, switch to `dr_mode = "otg"`, replace the dummy with
+  `extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>;` and add
+  `vbus-supply = <&otg_vbus>;`.
+- Needs `CONFIG_USB_CHIPIDEA_MSM`, `CONFIG_PHY_QCOM_USB_HS_28NM` and
+  `CONFIG_EXTCON_USB_DUMMY`; all are already `=y` in the postmarketOS
+  msm89x7 kernel config.

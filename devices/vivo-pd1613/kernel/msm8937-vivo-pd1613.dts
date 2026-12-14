@@ -12,6 +12,7 @@
  *   qcom,board-id = <0x08 0x0d>   (MTP, board subtype 0x0d)
  *   display       = nt35521 720p video-mode DSI panel, 720x1280
  *   touch         = Goodix GT970 on BLSP2 QUP2 (I2C), addr 0x14
+ *   USB           = 28nm femtophy + ChipIdea, peripheral/gadget for now
  *   eMMC (SDC1)   = vmmc pm8937_l8 (2.85-2.90 V), vqmmc pm8937_l5 (1.80 V)
  *   volume up     = TLMM GPIO 91, active low
  *   volume down   = PM8937 RESIN
@@ -97,6 +98,15 @@
 		startup-delay-us = <2000>;
 	};
 
+	/*
+	 * The PMI8950 charger drives USB role detection once it is enabled.
+	 * Until that (and the battery) is brought up, keep the controller in
+	 * peripheral mode with a dummy extcon so gadget mode works.
+	 */
+	usb_vbus: extcon-usb-dummy {
+		compatible = "linux,extcon-usb-dummy";
+	};
+
 	gpio-keys {
 		compatible = "gpio-keys";
 
@@ -134,6 +144,7 @@
 		vdd_l2_l23-supply = <&pm8937_s3>;
 		vdd_l4_l5_l6_l7_l16-supply = <&pm8937_s4>;
 		vdd_l8_l11_l12_l17_l22-supply = <&vph_pwr>;
+		vdd_l9_l10_l13_l14_l15_l18-supply = <&vph_pwr>;
 
 		pm8937_s3: s3 {
 			regulator-min-microvolt = <1300000>;
@@ -164,10 +175,22 @@
 			regulator-always-on;
 		};
 
+		/* USB PHY 1.8 V */
+		pm8937_l7: l7 {
+			regulator-min-microvolt = <1800000>;
+			regulator-max-microvolt = <1800000>;
+		};
+
 		/* SDC1 card power (2.85-2.90 V) */
 		pm8937_l8: l8 {
 			regulator-min-microvolt = <2850000>;
 			regulator-max-microvolt = <2900000>;
+		};
+
+		/* USB PHY 3.3 V */
+		pm8937_l13: l13 {
+			regulator-min-microvolt = <3075000>;
+			regulator-max-microvolt = <3075000>;
 		};
 
 		/* Panel VDD (2.85 V) */
@@ -181,6 +204,21 @@
 &sdhc_1 {
 	vmmc-supply = <&pm8937_l8>;
 	vqmmc-supply = <&pm8937_l5>;
+
+	status = "okay";
+};
+
+&usb {
+	dr_mode = "peripheral";
+	extcon = <&usb_vbus>;
+
+	status = "okay";
+};
+
+&usb_hs_phy {
+	vdd-supply = <&pm8937_l2>;
+	vdda1p8-supply = <&pm8937_l7>;
+	vdda3p3-supply = <&pm8937_l13>;
 
 	status = "okay";
 };
