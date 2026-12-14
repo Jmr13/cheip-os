@@ -15,6 +15,7 @@
  *   USB           = 28nm femtophy + ChipIdea, OTG via the PMI8950 charger
  *                   (ID net biased high on TLMM GPIO 45)
  *   battery       = 2650 mAh, 4.38 V float, PMI8950 SMB charger + fuel gauge
+ *   Wi-Fi/BT      = WCN3620 (2.4 GHz), IRIS core on the 19.2 MHz crystal
  *   eMMC (SDC1)   = vmmc pm8937_l8 (2.85-2.90 V), vqmmc pm8937_l5 (1.80 V)
  *   volume up     = TLMM GPIO 91, active low
  *   volume down   = PM8937 RESIN
@@ -153,6 +154,7 @@
 
 		vdd_s3-supply = <&vph_pwr>;
 		vdd_s4-supply = <&vph_pwr>;
+		vdd_l1_l19-supply = <&pm8937_s3>;
 		vdd_l2_l23-supply = <&pm8937_s3>;
 		vdd_l4_l5_l6_l7_l16-supply = <&pm8937_s4>;
 		vdd_l8_l11_l12_l17_l22-supply = <&vph_pwr>;
@@ -199,6 +201,12 @@
 			regulator-max-microvolt = <2900000>;
 		};
 
+		/* WCNSS PA (3.0-3.3 V) */
+		pm8937_l9: l9 {
+			regulator-min-microvolt = <3000000>;
+			regulator-max-microvolt = <3300000>;
+		};
+
 		/* USB PHY 3.3 V */
 		pm8937_l13: l13 {
 			regulator-min-microvolt = <3075000>;
@@ -209,6 +217,12 @@
 		pm8937_l17: l17 {
 			regulator-min-microvolt = <2800000>;
 			regulator-max-microvolt = <2900000>;
+		};
+
+		/* WCNSS RF (1.225-1.35 V) */
+		pm8937_l19: l19 {
+			regulator-min-microvolt = <1225000>;
+			regulator-max-microvolt = <1350000>;
 		};
 	};
 };
@@ -320,6 +334,55 @@
 	power-supplies = <&pmi8950_smbcharger>;
 
 	status = "okay";
+};
+
+/*
+ * Wi-Fi and Bluetooth: WCN3620 (2.4 GHz only) behind the Pronto v3
+ * remoteproc. The stock PD1613 tree omits qcom,has-48mhz-xo, so the IRIS
+ * core runs from the 19.2 MHz crystal, which is exactly what the
+ * qcom,wcn3620 data expects (use_48mhz_xo = false).
+ */
+&wcnss {
+	vddpx-supply = <&pm8937_l5>;
+	firmware-name = "qcom/msm8937/vivo/pd1613/wcnss.mdt";
+
+	status = "okay";
+};
+
+&wcnss_iris {
+	compatible = "qcom,wcn3620";
+
+	vddxo-supply = <&pm8937_l7>;
+	vddrfa-supply = <&pm8937_l19>;
+	vddpa-supply = <&pm8937_l9>;
+	vdddig-supply = <&pm8937_l5>;
+};
+
+&wcnss_mem {
+	status = "okay";
+};
+
+/*
+ * The NV blob is the per-device calibration data from the stock persist
+ * partition. msm-firmware-loader makes it available under the same prefix
+ * as the remoteproc firmware, and wcnss_ctrl and wcn36xx both read the
+ * firmware-name below for it.
+ */
+&wcnss_ctrl {
+	firmware-name = "qcom/msm8937/vivo/pd1613/WCNSS_qcom_wlan_nv.bin";
+};
+
+&wcnss_bt {
+	/*
+	 * Filled in by lk2nd from the device serial number when it boots the
+	 * mainline kernel; all-zero is the "not assigned" placeholder.
+	 */
+	local-bd-address = /bits/ 8 <0 0 0 0 0 0>;
+};
+
+&wcnss_wifi {
+	/* Same: lk2nd replaces the all-zero placeholder with a generated MAC. */
+	local-mac-address = /bits/ 8 <0 0 0 0 0 0>;
 };
 
 /*

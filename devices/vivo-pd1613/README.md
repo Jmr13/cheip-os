@@ -41,6 +41,9 @@ upstream DTSIs:
 - Volume Up on TLMM GPIO 91 (active low), Volume Down on PM8937 RESIN
 - a simple framebuffer for the stock `0x90000000` splash region, replaced by
   lk2nd when booting with `lk2nd.pass-simplefb`
+- the NT35521S DSI panel, WLED backlight and Goodix touch controller
+- USB 2.0 OTG, the PMI8950 charger/fuel gauge and the 2650 mAh battery
+- the WCN3620 Wi-Fi/Bluetooth core, its regulators and firmware paths
 
 How to compile it in a kernel tree, and how to check it with just `cpp` and
 `dtc`, is in [`kernel/README.md`](kernel/README.md). It compiles cleanly
@@ -71,16 +74,24 @@ the correct SDCC1 register offsets and clock/reset IDs.
 
 Early port. lk2nd fastboot is confirmed working (the signed image passes
 Vivo's boot verification and partitions are writable through lk2nd
-fastboot). No Cheip OS boot yet.
+fastboot). No Cheip OS boot yet, and nothing below has been exercised on
+real hardware.
+
+The board DTS now describes the display (NT35521S DSI panel + PMI8950 WLED
+backlight), touch (Goodix GT911-compatible on BLSP2 I2C), USB 2.0 OTG,
+battery/charging (PMI8950 SMB charger + fuel gauge) and the WCN3620
+Wi-Fi/Bluetooth core. Kernel build notes and the full device list are in
+[`kernel/README.md`](kernel/README.md).
 
 Next steps:
 
 1. Build an **aarch64** Cheip OS image. The shell is only built for armv7
    today; the MSM8937 kernel is arm64.
-2. Bring up the nt35521 DSI panel and the touch controller. Stock DTB data:
-   nt35521 720x1280 video-mode panel, `qcom,mdss-dsi-bpp = 24`, WLED
-   backlight on PMI8950.
-3. Then USB, battery/charging, Wi-Fi/BT and the rest in the usual order.
+2. Boot it and check the display, touch, USB networking and charging.
+3. Test Wi-Fi and Bluetooth. The `modem` and `persist` partitions already
+   hold the WCNSS firmware and NV calibration, so `msm-firmware-loader`
+   should provide them without extra rootfs blobs.
+4. Then the rest in the usual order: GPU, audio, sensors, modem, deep sleep.
 
 Revert: flash the stock `boot.img` backup to the `boot` partition and
 restore your Android backup, or flash a stock ROM from Vivo recovery.

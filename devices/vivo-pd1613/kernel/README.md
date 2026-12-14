@@ -3,7 +3,8 @@
 `msm8937-vivo-pd1613.dts` is the mainline board device tree. It includes the
 upstream `msm8937.dtsi`, `pm8937.dtsi` and `pmi8950.dtsi`; only PD1613 data
 (compatible, board IDs, regulators, keys, simple framebuffer, DSI panel,
-WLED backlight, touch, USB, the PMI8950 charger and the battery) lives here.
+WLED backlight, touch, USB, the PMI8950 charger, the battery and the WCN3620
+Wi-Fi/BT core) lives here.
 
 Needs Linux **6.19 or newer**: that is the first release with
 `arch/arm64/boot/dts/qcom/msm8937.dtsi`. postmarketOS ships it as
@@ -127,3 +128,37 @@ come from upstream and are expected.
   charge safety.
 - `dr_mode = "otg"` and the `otg_vbus` regulator depend on this charger, so
   USB and charging are enabled together.
+
+### Wi-Fi and Bluetooth
+
+- Both radios live in the WCN3620 (802.11 b/g/n, 2.4 GHz only, plus
+  Bluetooth) driven by the Pronto v3 WCNSS core. The stock PD1613 tree omits
+  `qcom,has-48mhz-xo`, so IRIS runs from the 19.2 MHz crystal; that is
+  exactly what `qcom,wcn3620` expects (`use_48mhz_xo = false`), unlike
+  `qcom,wcn3660b`.
+- Rails, straight from the stock DTB: `vddpx = pm8937_l5` (1.8 V),
+  `vddxo = pm8937_l7` (1.8 V), `vddrfa = pm8937_l19` (1.225-1.35 V, 1.3 V
+  requested), `vddpa = pm8937_l9` (3.0-3.3 V, 3.3 V requested) and
+  `vdddig = pm8937_l5`. The firmware runs from the 7 MiB `wcnss_mem`
+  reserved region, with CX/MX votes through `&rpmpd`.
+- The 5-wire WLAN bus is TLMM GPIO 76-80. Upstream `wcnss_pin_a` already
+  matches the stock pinmux (drive strength 6, pull-up), so the board adds
+  nothing there.
+- **Firmware.** The signed `wcnss.mdt` / `wcnss.b*` blobs are already on the
+  phone, in the `modem` partition; the per-device calibration file
+  `WCNSS_qcom_wlan_nv.bin` is in `persist`. postmarketOS'
+  `msm-firmware-loader` mounts both at boot, exposes the blobs under
+  `/run/msm-firmware-loader/target`, and creates the
+  `qcom/msm8937/vivo/pd1613/...` prefix used by the `firmware-name`
+  properties above as a symlink to it. No Qualcomm blob has to be shipped in
+  the rootfs.
+- **Addresses.** lk2nd derives a Wi-Fi MAC and a Bluetooth BD address from the
+  device serial number and patches `local-mac-address` / `local-bd-address`
+  into the DT when it boots the mainline kernel. The all-zero values in the
+  board DTS are placeholders in the expected byte order.
+- Needs `CONFIG_QCOM_WCNSS_PIL`, `CONFIG_QCOM_WCNSS_CTRL`, `CONFIG_WCN36XX`,
+  `CONFIG_BT_QCOMSMD` (selects `CONFIG_BT_QCA`), `CONFIG_QCOM_SMD_RPM`,
+  `CONFIG_QCOM_SMEM`, `CONFIG_QCOM_SMP2P` and `CONFIG_QCOM_RPMPD`; the
+  postmarketOS msm89x7 config already has them as `=y` or `=m`.
+- The stock `WCNSS_qcom_cfg.ini` is only read by the vendor prima driver.
+  Mainline `wcn36xx` has its own configuration and does not need it.
