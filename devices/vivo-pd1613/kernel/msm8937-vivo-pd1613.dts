@@ -13,6 +13,7 @@
  *   display       = nt35521 720p video-mode DSI panel, 720x1280
  *   touch         = Goodix GT970 on BLSP2 QUP2 (I2C), addr 0x14
  *   USB           = 28nm femtophy + ChipIdea, OTG via the PMI8950 charger
+ *                   (ID net biased high on TLMM GPIO 45)
  *   battery       = 2650 mAh, 4.38 V float, PMI8950 SMB charger + fuel gauge
  *   eMMC (SDC1)   = vmmc pm8937_l8 (2.85-2.90 V), vqmmc pm8937_l5 (1.80 V)
  *   volume up     = TLMM GPIO 91, active low
@@ -224,6 +225,13 @@
 	extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>;
 	vbus-supply = <&otg_vbus>;
 
+	/*
+	 * The stock tree drives the USB ID net high on this pin so the
+	 * PMI8950 can tell an OTG adapter (ID grounded) from a charger.
+	 */
+	pinctrl-0 = <&usb_id_default>;
+	pinctrl-names = "default";
+
 	status = "okay";
 };
 
@@ -408,6 +416,14 @@
 		function = "gpio";
 		drive-strength = <8>;
 		bias-pull-up;
+	};
+
+	usb_id_default: usb-id-default-state {
+		pins = "gpio45";
+		function = "gpio";
+		drive-strength = <8>;
+		bias-pull-up;
+		output-high;
 	};
 };
 

@@ -103,6 +103,11 @@ come from upstream and are expected.
   SMB charger (`extcon = <&pmi8950_smbcharger>, <&pmi8950_smbcharger>`,
   `vbus-supply = <&otg_vbus>`), so host mode and gadget mode (adb, USB
   networking) work from the same cable.
+- The stock tree biases the USB ID net high on TLMM GPIO 45 (pinctrl group
+  `usb-id-pin`) so the charger can tell a grounded OTG adapter from a
+  charger; the board DTS keeps that bias. The vendor also has a
+  `bbk,usbsel-gpio` (GPIO 66) USB path switch that is not modelled yet; if
+  the port never enumerates on hardware, check that first.
 - Needs `CONFIG_USB_CHIPIDEA_MSM`, `CONFIG_PHY_QCOM_USB_HS_28NM`,
   `CONFIG_CHARGER_QCOM_SMBCHG` and `CONFIG_USB_ROLE_SWITCH`; all are already
   `=y` in the postmarketOS msm89x7 kernel config.
