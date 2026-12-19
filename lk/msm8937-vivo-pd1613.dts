@@ -23,4 +23,7 @@
 &lk2nd {
 	model = "vivo Y55A (PD1613)";
 	compatible = "vivo,pd1613";
+	/* postmarketOS boots with "fdtdir /": the kernel DTB is copied flat to
+	 * the root of the boot filesystem. lk2nd needs the name to find it. */
+	lk2nd,dtb-files = "msm8937-vivo-pd1613";
 };
