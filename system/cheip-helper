@@ -37,7 +37,9 @@ case "${1:-}" in
 		# package that is not on the phone yet
 		R=$(grep -m1 'cheip-os/ota' /etc/apk/repositories)
 		echo "$R" > /run/cheip-ota-repos
-		PK="cheip-shell postmarketos-ui-cheip linux-postmarketos-qcom-msm8226"
+		KPKG=linux-postmarketos-qcom-msm8226
+		[ "$(uname -m)" = aarch64 ] && KPKG=linux-postmarketos-qcom-msm89x7
+		PK="cheip-shell postmarketos-ui-cheip $KPKG"
 		# Store apps that are installed get their updates too
 		PK="$PK $(apk info 2>/dev/null | grep '^cheip-app-' | tr '\n' ' ')"
 		# A package left behind (a new dependency only the full index has: 0.4.85
@@ -189,7 +191,9 @@ case "${1:-}" in
 		case "${2:-}" in stable|test) ;; *) echo "uso: channel stable|test" >&2; exit 2 ;; esac
 		mkdir -p /etc/cheip
 		echo "$2" > /etc/cheip/channel
-		sed -i "s#cheip-os/ota/[a-z]*#cheip-os/ota/$2#" /etc/apk/repositories
+		# Keep the /aarch64 suffix on the Vivo repository when switching channel
+		sed -i -e "s#cheip-os/ota/[a-z]*/aarch64#cheip-os/ota/$2/aarch64#" \
+		       -e "s#cheip-os/ota/[a-z]*\$#cheip-os/ota/$2#" /etc/apk/repositories
 		rm -f /etc/cheip/update.json
 		;;
 	governor)

@@ -213,7 +213,7 @@ jobs:
           pmbootstrap -y install --zap --password 147147 --single-partition
           mkdir -p out
           pmbootstrap export out
-          IMG="$(readlink -f "$(find out -maxdepth 1 -name 'qcom-msm89x7*.img' | grep -v boot.img | head -1)")"
+          IMG="$(readlink -f out/qcom-msm89x7.img)"
           test -s "$IMG"
           RFS="$(ls -d "$WORK"/chroot_rootfs_* | head -1)"
           sudo ls -l "$RFS"/boot/dtbs/qcom/msm8937-vivo-pd1613.dtb
@@ -225,9 +225,12 @@ jobs:
       - name: Repository OTA aarch64
         continue-on-error: true
         run: |
-          mkdir -p ota/aarch64
+          mkdir -p ota/aarch64/noarch
           PKGDIR="$(ls -d "$WORK"/packages/*/aarch64 | head -1)"
+          NODIR="$(ls -d "$WORK"/packages/*/noarch | head -1)"
           cp "$PKGDIR"/cheip-shell-*.apk "$PKGDIR"/linux-postmarketos-qcom-msm89x7-*.apk ota/aarch64/
+          # apk looks for noarch packages in <repo>/noarch/, not in the index's arch dir
+          cp "$NODIR"/postmarketos-ui-cheip-*.apk ota/aarch64/noarch/
           sudo cp -r ota/aarch64 "$WORK/chroot_native/tmp/ota"
           pmbootstrap chroot --add=abuild,apk-tools -- sh -c 'cd /tmp/ota && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk && abuild-sign -k /home/pmos/.abuild/cheip-os.rsa APKINDEX.tar.gz'
           sudo cp "$WORK/chroot_native/tmp/ota/APKINDEX.tar.gz" ota/aarch64/

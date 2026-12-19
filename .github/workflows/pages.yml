@@ -10,7 +10,7 @@ on:
     - cron: "23 4 * * *"
   # A new release puts its image chunks on the site
   workflow_run:
-    workflows: ["Release Cheip OS"]
+    workflows: ["Release Cheip OS", "Release Cheip OS (vivo Y55A)"]
     types: [completed]
 
 permissions:
@@ -67,6 +67,15 @@ jobs:
             # folder its index is in (0.4.81: postmarketos-ui-cheip 404, update stuck at 0%)
             mkdir -p site/ota/stable/noarch && cp site/ota/stable/armv7/postmarketos-ui-cheip-*.apk site/ota/stable/noarch/ 2>/dev/null || true
             echo "OTA repository:"; ls -la site/ota/stable site/ota/stable/armv7 site/ota/stable/noarch
+            # aarch64 packages (Vivo Y55A) live in a separate tar so the two
+            # release jobs never write the same asset or the shared manifest
+            VTAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" -q '[.[] | select(.assets | map(.name) | index("dist-cheip-os-vivo-ota.tar"))][0].tag_name')
+            if [ -n "$VTAG" ] && [ "$VTAG" != "null" ] && gh release download "$VTAG" --repo "$GITHUB_REPOSITORY" --pattern "dist-cheip-os-vivo-ota.tar" --dir /tmp/vivo; then
+              tar -C site/ota/stable -xf /tmp/vivo/dist-cheip-os-vivo-ota.tar
+              echo "aarch64 OTA from $VTAG:"; ls -la site/ota/stable/aarch64 site/ota/stable/aarch64/noarch
+            else
+              echo "::warning::No aarch64 OTA repository in any release yet"
+            fi
           fi
           if [ -f /tmp/dist/dist-cheip-os-web.tar ]; then
             tar -C site -xf /tmp/dist/dist-cheip-os-web.tar --exclude=os/boot
@@ -115,6 +124,10 @@ jobs:
           test -f /tmp/stable/dist-cheip-os-ota.tar
           tar -C site/ota/stable -xf /tmp/stable/dist-cheip-os-ota.tar
           mkdir -p site/ota/stable/noarch && cp site/ota/stable/armv7/postmarketos-ui-cheip-*.apk site/ota/stable/noarch/ 2>/dev/null || true
+          VTAG=$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=20" -q '[.[] | select(.assets | map(.name) | index("dist-cheip-os-vivo-ota.tar"))][0].tag_name')
+          if [ -n "$VTAG" ] && [ "$VTAG" != "null" ] && gh release download "$VTAG" --repo "$GITHUB_REPOSITORY" --pattern "dist-cheip-os-vivo-ota.tar" --dir /tmp/vivo-stable; then
+            tar -C site/ota/stable -xf /tmp/vivo-stable/dist-cheip-os-vivo-ota.tar
+          fi
           rm -rf site/os && tar -C site -xf /tmp/stable/dist-cheip-os-web.tar --exclude=os/boot
           echo "stable: $STABLE, test: $(grep -o '"version": *"[^"]*"' site/ota/test/manifest.json 2>/dev/null)"
       - uses: actions/configure-pages@v5

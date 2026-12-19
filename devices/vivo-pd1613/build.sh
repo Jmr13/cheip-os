@@ -45,7 +45,7 @@ cd "$WORK/lk2nd"
 
 # Device tree for the vivo Y55A (MSM8937, board-id 0x08 0x0d)
 cp "$REPO_ROOT/lk/msm8937-vivo-pd1613.dts" \
-   device/dts/msm8952/msm8937-vivo-pd1613.dts
+   lk2nd/device/dts/msm8952/msm8937-vivo-pd1613.dts
 
 # Cheip fastboot/SD helpers (best effort; the msm8952 build works without them)
 git apply "$REPO_ROOT/lk/cheip-sd.patch" || true
