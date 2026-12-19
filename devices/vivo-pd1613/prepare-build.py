@@ -96,7 +96,7 @@ def patch_mkfs(pmbootstrap: Path) -> None:
     s = fmt.read_text()
     old = 'mkfs_args = ["mkfs.ext4", *category_opts, "-F", "-q", "-L", label]'
     new = (
-        'mkfs_args = ["mkfs.ext4", "-O", '
+        'mkfs_args = ["mkfs.ext4", *category_opts, "-O", '
         '"^extent,^64bit,^metadata_csum,^flex_bg,^huge_file,^dir_nlink,^extra_isize", '
         '"-F", "-q", "-L", label]'
     )
