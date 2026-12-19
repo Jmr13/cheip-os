@@ -30,6 +30,20 @@ aarch64)
 	exit 2
 	;;
 esac
+# skia-bindings asks host `g++ -dumpversion` and adds /usr/include/c++/<ver>
+# to clang's flags. Ubuntu's g++ (13/14) differs from Alpine edge's (15), so
+# without this shim Skia builds against incompatible host libstdc++ headers.
+V=$(dirname "$(dirname "$(find "$SYSROOT/usr/include/c++" -path '*/bits/c++config.h' | head -1)")")
+SV=$(basename "$V")
+SHIM=$(mktemp -d)
+cat > "$SHIM/g++" <<EOF
+#!/bin/sh
+if [ "\$1" = -dumpversion ]; then echo "$SV"; exit 0; fi
+exec /usr/bin/g++ "\$@"
+EOF
+chmod +x "$SHIM/g++"
+PATH="$SHIM:$PATH"
+export PATH
 # Our triple wins: cc-rs adds --target=arm-unknown-..., which clang can't
 # match with the Alpine gcc install (no C++ headers)
 for c in clang clang++; do
