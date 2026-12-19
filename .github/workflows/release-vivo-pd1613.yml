@@ -260,6 +260,8 @@ jobs:
         run: sudo chmod -R a+rX "$WORK"/cache_ccache_* "$WORK"/cache_sccache 2>/dev/null; sudo du -sh "$WORK"/cache_* 2>/dev/null || true
 
       - name: Release GitHub
+        # A manual/build-only run must never replace the tagged release assets
+        if: startsWith(github.ref, 'refs/tags/v')
         continue-on-error: true
         uses: softprops/action-gh-release@v2
         with:
