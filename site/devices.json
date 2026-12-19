@@ -34,6 +34,37 @@
       "folder": "microsoft-superman-lte"
     },
     {
+      "id": "vivo-y55a",
+      "name": "Vivo Y55A",
+      "maker": "Vivo",
+      "status": "next",
+      "codename": "vivo,pd1613",
+      "arch": "aarch64",
+      "soc": "Snapdragon 430 (MSM8937)",
+      "install": null,
+      "match": {
+        "usb": [
+          "PD1613",
+          "Y55A",
+          "vivo"
+        ],
+        "fastboot": [
+          "PD1613",
+          "pd1613",
+          "msm8937"
+        ]
+      },
+      "works": {
+        "en": "Early port: lk2nd fastboot works on an unlocked bootloader; the mainline DTS describes display, touch, USB, battery and Wi-Fi/BT.",
+        "it": "Port iniziale: lk2nd fastboot funziona con bootloader sbloccato; il DTS mainline descrive display, touch, USB, batteria e Wi-Fi/BT."
+      },
+      "missing": {
+        "en": "Nothing is tested on hardware yet: the aarch64 image has to be built and booted first.",
+        "it": "Niente ancora provato su hardware: prima va costruita e avviata l'immagine aarch64."
+      },
+      "folder": "vivo-pd1613"
+    },
+    {
       "id": "yoga-tab-3",
       "name": "Lenovo Yoga Tab 3",
       "maker": "Lenovo",

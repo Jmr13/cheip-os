@@ -1,0 +1,278 @@
+name: Release Cheip OS (vivo Y55A)
+
+# aarch64 build for the Vivo Y55A (PD1613, MSM8937). The armv7/Lumia release
+# stays in release.yml; this one publishes a second image and an aarch64 OTA
+# repository under the same version. Only tag pushes publish to R2.
+on:
+  push:
+    tags: ["v*"]
+    branches: [main]
+    paths:
+      - 'devices/vivo-pd1613/**'
+      - 'lk/msm8937-vivo-pd1613.dts'
+      - 'lk/aboot-fastboot-fix.patch'
+      - 'scripts/cross-shell.sh'
+      - 'scripts/cross-sysroot.sh'
+      - 'packaging/**'
+      - '.github/workflows/release-vivo-pd1613.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  DEVICE: qcom-msm89x7
+  CHANNEL: stable
+  OTA_PREFIX: cheip-os/stable
+  R2_BUCKET: ${{ secrets.R2_BUCKET }}
+  CHEIP_APK_KEY: ${{ secrets.CHEIP_APK_KEY }}
+
+jobs:
+  lk2nd:
+    # lk2nd must boot the OS from userdata for this image, so unlike the
+    # bring-up workflow LK2ND_FORCE_FASTBOOT is 0 here.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gcc-arm-none-eabi make python3 \
+            python3-pyelftools python3-cryptography device-tree-compiler libfdt1 git
+      - name: Build and sign lk2nd with the PD1613 device tree
+        env:
+          LK2ND_FORCE_FASTBOOT: 0
+        run: |
+          CHEIP_OUT="$PWD/boot-vivo" sh devices/vivo-pd1613/build.sh
+          grep -a -q 'vivo,pd1613' boot-vivo/lk2nd-msm8952.img
+          ls -lh boot-vivo
+      - name: Upload signed lk2nd
+        uses: actions/upload-artifact@v4
+        with:
+          name: vivo-lk2nd
+          # The private signing key is deliberately not an artifact.
+          path: |
+            boot-vivo/lk2nd-signed.img
+            boot-vivo/lk2nd-signing-cert.der
+
+  shell-aarch64:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - name: Version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
+          VER="${REL#v}"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+      - name: Alpine edge aarch64 sysroot
+        run: sh scripts/cross-sysroot.sh "$PWD/sysroot" aarch64
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-unknown-linux-musl
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: |
+            shell
+          shared-key: aarch64-skia
+          save-if: false
+      - name: Build shell with Skia
+        run: sh scripts/cross-shell.sh sysroot cheip-shell-aarch64 strip aarch64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shell-aarch64
+          path: cheip-shell-aarch64
+
+  image:
+    needs: [lk2nd, shell-aarch64]
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: vivo-lk2nd
+          path: boot-vivo/
+      - uses: actions/download-artifact@v4
+        with:
+          name: shell-aarch64
+          path: prebuilt/
+
+      - name: Versione dal tag
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then REL="$GITHUB_REF_NAME"; else REL="v$(tr -d ' \n' < RELEASE)"; fi
+          VER="${REL#v}"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+          echo "REL=$REL" >> "$GITHUB_ENV"
+          sed -i "0,/^version = .*/s//version = \"$VER\"/" shell/Cargo.toml
+          sed -i "s/^pkgver=.*/pkgver=$VER/" packaging/cheip-shell/APKBUILD packaging/postmarketos-ui-cheip/APKBUILD
+          test -f keys/cheip-os.rsa.pub || { echo "Manca keys/cheip-os.rsa.pub: lancia scripts/gen-key.sh"; exit 1; }
+          cp boot-vivo/lk2nd-signed.img dist-vivo-pd1613-lk2nd-signed.img
+
+      - name: Commit locale della versione (serve a git archive)
+        run: |
+          (cd shell && cargo metadata --format-version 1 > /dev/null)
+          chmod 755 prebuilt/cheip-shell-aarch64
+          git add -f prebuilt/cheip-shell-aarch64
+          git -c user.name=ci -c user.email=ci@cheipstudio.org commit -qam "release $VER (vivo-pd1613)" || true
+
+      - name: Installa pmbootstrap
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq git openssl python3 kpartx e2fsprogs fdisk device-tree-compiler
+          git clone --depth 1 https://gitlab.postmarketos.org/postmarketOS/pmbootstrap.git "$HOME/pmbootstrap"
+          mkdir -p "$HOME/.local/bin"
+          ln -s "$HOME/pmbootstrap/pmbootstrap.py" "$HOME/.local/bin/pmbootstrap"
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+          sudo modprobe loop || true
+
+      - name: Configura pmbootstrap
+        run: |
+          yes "" | pmbootstrap init || true
+          pmbootstrap config device "$DEVICE"
+          pmbootstrap config user cheip
+          pmbootstrap config hostname cheip-os
+          pmbootstrap config timezone Europe/Rome
+          pmbootstrap config locale it_IT.UTF-8
+          WORK="$(pmbootstrap config work)"
+          echo "WORK=$WORK" >> "$GITHUB_ENV"
+          echo "APORTS=$(pmbootstrap config aports)" >> "$GITHUB_ENV"
+
+      - name: Cache ccache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.WORK }}/cache_ccache_x86_64
+            ${{ env.WORK }}/cache_ccache_aarch64
+          key: vivo-ccache-${{ github.run_id }}
+          restore-keys: vivo-ccache-
+
+      - name: Cache sccache
+        uses: actions/cache@v4
+        with:
+          path: ${{ env.WORK }}/cache_sccache
+          key: vivo-sccache-${{ github.run_id }}
+          restore-keys: vivo-sccache-
+
+      - name: Permessi cache
+        run: |
+          for d in "$WORK"/cache_ccache_x86_64 "$WORK"/cache_ccache_aarch64 "$WORK"/cache_sccache; do
+            [ -d "$d" ] && sudo chown -R 12345:12345 "$d" && echo "::notice::cache restored: $(sudo du -sh "$d" | cut -f1) in $(basename "$d")"
+          done
+          true
+
+      - name: Chiave di firma OTA
+        run: |
+          mkdir -p "$WORK/config_abuild" "$WORK/config_apk_keys"
+          if [ -z "$CHEIP_APK_KEY" ]; then
+            echo "::warning::CHEIP_APK_KEY mancante: build di prova con chiave temporanea"
+            openssl genrsa -out /tmp/tmp.rsa 2048
+            openssl rsa -in /tmp/tmp.rsa -pubout -out keys/cheip-os.rsa.pub
+            CHEIP_APK_KEY="$(cat /tmp/tmp.rsa)"
+          fi
+          printf '%s\n' "$CHEIP_APK_KEY" > "$WORK/config_abuild/cheip-os.rsa"
+          cp keys/cheip-os.rsa.pub "$WORK/config_abuild/cheip-os.rsa.pub"
+          cp keys/cheip-os.rsa.pub "$WORK/config_apk_keys/cheip-os.rsa.pub"
+          echo 'PACKAGER_PRIVKEY="/home/pmos/.abuild/cheip-os.rsa"' > "$WORK/config_abuild/abuild.conf"
+          chmod 600 "$WORK/config_abuild/cheip-os.rsa"
+          sudo chown -R 12345:12345 "$WORK/config_abuild"
+
+      - name: Pacchetti Cheip nei pmaports
+        run: |
+          mkdir -p "$APORTS/cheip"
+          cp -r packaging/cheip-shell packaging/postmarketos-ui-cheip "$APORTS/cheip/"
+          git archive --format=tar.gz --prefix="cheip-os-$VER/" -o "$APORTS/cheip/cheip-shell/cheip-os-$VER.tar.gz" HEAD
+          cp keys/cheip-os.rsa.pub "$APORTS/cheip/postmarketos-ui-cheip/"
+          pmbootstrap checksum cheip-shell postmarketos-ui-cheip
+          pmbootstrap config ui cheip
+
+      - name: Kernel mainline + DTS PD1613
+        run: |
+          python3 devices/vivo-pd1613/prepare-build.py "$APORTS" "$HOME/pmbootstrap" "$VER"
+          pmbootstrap build --arch aarch64 linux-postmarketos-qcom-msm89x7 || {
+            tail -n 200 "$WORK/log.txt"
+            exit 1
+          }
+          echo "::notice::kernel PD1613: $(grep '^pkgrel=' "$APORTS"/device/*/linux-postmarketos-qcom-msm89x7/APKBUILD)"
+
+      - name: Build aarch64
+        run: |
+          pmbootstrap build --arch aarch64 cheip-shell postmarketos-ui-cheip || {
+            grep -E "^error|error\[|panicked|ld:" "$WORK/log.txt" | tail -n 80
+            tail -n 120 "$WORK/log.txt"
+            exit 1
+          }
+
+      - name: Immagine per userdata
+        run: |
+          set -eu
+          # --single-partition: one filesystem, written to userdata. lk2nd
+          # reads extlinux.conf from it; the root filesystem is made readable
+          # by its ext2 driver in prepare-build.py.
+          pmbootstrap -y install --zap --password 147147 --single-partition
+          mkdir -p out
+          pmbootstrap export out
+          IMG="$(readlink -f "$(find out -maxdepth 1 -name 'qcom-msm89x7*.img' | grep -v boot.img | head -1)")"
+          test -s "$IMG"
+          RFS="$(ls -d "$WORK"/chroot_rootfs_* | head -1)"
+          sudo ls -l "$RFS"/boot/dtbs/qcom/msm8937-vivo-pd1613.dtb
+          sh devices/vivo-pd1613/fix-extlinux.sh "$IMG"
+          cp "$IMG" dist-vivo-pd1613.img
+          xz -T0 -6 -c "$IMG" > dist-vivo-pd1613.img.xz
+          ls -lh dist-vivo-pd1613*
+
+      - name: Repository OTA aarch64
+        continue-on-error: true
+        run: |
+          mkdir -p ota/aarch64
+          PKGDIR="$(ls -d "$WORK"/packages/*/aarch64 | head -1)"
+          cp "$PKGDIR"/cheip-shell-*.apk "$PKGDIR"/linux-postmarketos-qcom-msm89x7-*.apk ota/aarch64/
+          sudo cp -r ota/aarch64 "$WORK/chroot_native/tmp/ota"
+          pmbootstrap chroot --add=abuild,apk-tools -- sh -c 'cd /tmp/ota && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk && abuild-sign -k /home/pmos/.abuild/cheip-os.rsa APKINDEX.tar.gz'
+          sudo cp "$WORK/chroot_native/tmp/ota/APKINDEX.tar.gz" ota/aarch64/
+          sudo chown -R "$USER" ota
+          tar -C ota -cf dist-cheip-os-vivo-ota.tar aarch64
+          ls -lh dist-cheip-os-vivo-ota.tar
+
+      - name: Upload su Cloudflare R2
+        if: startsWith(github.ref, 'refs/tags/v') && env.R2_BUCKET != ''
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+        run: |
+          EP="https://${{ secrets.R2_ACCOUNT_ID }}.r2.cloudflarestorage.com"
+          aws s3 cp ota/aarch64/ "s3://$R2_BUCKET/$OTA_PREFIX/aarch64/" --recursive --exclude APKINDEX.tar.gz --endpoint-url "$EP"
+          aws s3 cp ota/aarch64/APKINDEX.tar.gz "s3://$R2_BUCKET/$OTA_PREFIX/aarch64/APKINDEX.tar.gz" --endpoint-url "$EP"
+
+      - name: Copia di sicurezza dei file
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-vivo-pd1613
+          path: |
+            dist-*
+            boot-vivo/lk2nd-signed.img
+          retention-days: 7
+
+      - name: ccache leggibile per il salvataggio
+        if: always()
+        run: sudo chmod -R a+rX "$WORK"/cache_ccache_* "$WORK"/cache_sccache 2>/dev/null; sudo du -sh "$WORK"/cache_* 2>/dev/null || true
+
+      - name: Release GitHub
+        continue-on-error: true
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.REL }}
+          name: ${{ env.REL }}
+          target_commitish: ${{ github.sha }}
+          files: |
+            dist-vivo-pd1613.img.xz
+            dist-vivo-pd1613-lk2nd-signed.img
+            dist-cheip-os-vivo-ota.tar
+
+      - name: Log pmbootstrap in caso di errore
+        if: failure()
+        run: |
+          tail -n 400 "$WORK/log.txt" > vivo-ci-log.txt 2>&1 || true
+          cat vivo-ci-log.txt | tail -n 200

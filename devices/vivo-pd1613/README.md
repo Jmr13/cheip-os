@@ -9,7 +9,9 @@ Vivo Y55A (PD1613), MSM8937 (Snapdragon 430, 8x Cortex-A53 up to 1.4 GHz),
   Cheip OS rootfs goes to `userdata`
 - The Vivo bootloader verifies a boot-image signature, so lk2nd must be
   signed with a self-signed RSA key/cert in Vivo's ASN.1 format
-- `LK2ND_FORCE_FASTBOOT=1` so lk2nd enters fastboot directly instead of looping
+- `LK2ND_FORCE_FASTBOOT=1` for lk2nd-only bring-up; the Cheip OS image build
+  uses `LK2ND_FORCE_FASTBOOT=0` so lk2nd boots extlinux from `userdata` and
+  only falls back to fastboot when no OS is found
 
 ## Install
 
@@ -57,9 +59,16 @@ the correct SDCC1 register offsets and clock/reset IDs.
 
 - [`device.json`](device.json) — metadata, what works / what's missing.
 - [`build.sh`](build.sh) — builds `lk2nd-msm8952.img` from upstream
-  `msm8916-mainline/lk2nd` with the PD1613 device tree, the fastboot-fix
-  patch, and `LK2ND_FORCE_FASTBOOT=1`; then signs it with
-  `scripts/sign-lk2nd-vivo.py`.
+  `msm8916-mainline/lk2nd` with the PD1613 device tree and the fastboot-fix
+  patch, then signs it with `scripts/sign-lk2nd-vivo.py`. Defaults to
+  `LK2ND_FORCE_FASTBOOT=1`; set it to `0` for an image that boots Cheip OS.
+- [`prepare-build.py`](prepare-build.py) — adds the board DTS + panel patch to
+  the pmaports kernel package and makes mkfs.ext4 produce a root filesystem
+  lk2nd's ext2 reader can mount (no extents or metadata checksums).
+- [`fix-extlinux.sh`](fix-extlinux.sh) — points the generated extlinux.conf at
+  the PD1613 DTB and adds the bring-up kernel arguments.
+- [`.github/workflows/release-vivo-pd1613.yml`](../../.github/workflows/release-vivo-pd1613.yml)
+  — the aarch64 build: shell, lk2nd, kernel, image and `aarch64/` OTA repo.
 - [`install.json`](install.json) — the install flow for the web installer.
 - [`kernel/`](kernel/) — mainline board DTS and build notes.
 - [`scripts/sign-lk2nd-vivo.py`](../scripts/sign-lk2nd-vivo.py) — signs an
@@ -83,11 +92,20 @@ battery/charging (PMI8950 SMB charger + fuel gauge) and the WCN3620
 Wi-Fi/Bluetooth core. Kernel build notes and the full device list are in
 [`kernel/README.md`](kernel/README.md).
 
+The aarch64 build is wired up in
+`release-vivo-pd1613.yml` (tag push or `workflow_dispatch`): it cross-compiles
+the shell with Skia, patches the pmaports kernel with the DTS and panel
+driver, builds a single-partition image for `userdata` and publishes it as
+`dist-vivo-pd1613.img.xz` together with `lk2nd-signed.img`. Only tag builds
+publish the signed `aarch64/` OTA repository. Nothing has been built or
+flashed yet.
+
 Next steps:
 
-1. Build an **aarch64** Cheip OS image. The shell is only built for armv7
-   today; the MSM8937 kernel is arm64.
-2. Boot it and check the display, touch, USB networking and charging.
+1. Run the aarch64 workflow and check the image (kernel package, DTB,
+   extlinux.conf, lk2nd signature).
+2. With permission, flash the signed lk2nd and the image; check the display,
+   touch, USB networking and charging.
 3. Test Wi-Fi and Bluetooth. The `modem` and `persist` partitions already
    hold the WCNSS firmware and NV calibration, so `msm-firmware-loader`
    should provide them without extra rootfs blobs.

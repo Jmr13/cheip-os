@@ -37,7 +37,9 @@ make -C "$KERNEL" ARCH=arm64 LLVM=1 qcom/msm8937-vivo-pd1613.dtb
 
 The DTB lands in `arch/arm64/boot/dts/qcom/`. With pmbootstrap, build the
 `linux-postmarketos-qcom-msm89x7` package and add the DTS, the Makefile line
-and the panel patch to its kernel tree before compiling.
+and the panel patch to its kernel tree before compiling. The release workflow
+does this with `../prepare-build.py`; it also keeps the root filesystem
+readable by lk2nd's ext2 driver.
 
 ## Validate without a toolchain
 

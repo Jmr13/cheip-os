@@ -112,9 +112,14 @@ pmbootstrap config ui cheip
 pmbootstrap install --zap
 ```
 
-`.github/workflows/release.yml` does the same and is the reference when
-something differs. armv7 is built today; aarch64 needs its own build job,
-which is welcome as a pull request.
+`.github/workflows/release.yml` does the same and is the reference for armv7
+(Lumia) devices. `.github/workflows/release-vivo-pd1613.yml` is the aarch64
+example: it cross-compiles the shell for `aarch64-unknown-linux-musl` with
+Skia, adds the board DTS and panel patch to the
+`linux-postmarketos-qcom-msm89x7` kernel package, builds a single-partition
+image for userdata and publishes an `aarch64/` OTA repository alongside the
+armv7 one. Start from the workflow closest to your device's architecture;
+a new port needs its own job rather than changing the existing ones.
 
 Done when: the phone starts into the Cheip OS lock screen.
 

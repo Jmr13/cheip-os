@@ -399,7 +399,7 @@ jobs:
               "version": sys.argv[1],
               "notes": sys.argv[2],
               "devices": ["microsoft,superman-lte", "microsoft,dempsey", "microsoft,makepeace",
-                          "microsoft,moneypenny", "microsoft,tesla"],
+                          "microsoft,moneypenny", "microsoft,tesla", "vivo,pd1613"],
               # versions of the Cheip apps: the Store shows their updates one by one
               "apps": json.load(open("shell/apps.json")),
           }, indent=2))
