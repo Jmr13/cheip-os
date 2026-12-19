@@ -229,7 +229,9 @@ jobs:
           PKGDIR="$(ls -d "$WORK"/packages/*/aarch64 | head -1)"
           NODIR="$(ls -d "$WORK"/packages/*/noarch | head -1)"
           cp "$PKGDIR"/cheip-shell-*.apk "$PKGDIR"/linux-postmarketos-qcom-msm89x7-*.apk ota/aarch64/
-          # apk looks for noarch packages in <repo>/noarch/, not in the index's arch dir
+          # The noarch UI package must be in the index; apk then fetches it
+          # from <repo>/noarch/ rather than the index's arch directory.
+          cp "$NODIR"/postmarketos-ui-cheip-*.apk ota/aarch64/
           cp "$NODIR"/postmarketos-ui-cheip-*.apk ota/aarch64/noarch/
           sudo cp -r ota/aarch64 "$WORK/chroot_native/tmp/ota"
           pmbootstrap chroot --add=abuild,apk-tools -- sh -c 'cd /tmp/ota && apk index --allow-untrusted -o APKINDEX.tar.gz *.apk && abuild-sign -k /home/pmos/.abuild/cheip-os.rsa APKINDEX.tar.gz'
