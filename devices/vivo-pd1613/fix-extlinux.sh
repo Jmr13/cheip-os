@@ -17,7 +17,28 @@ IMG=$(readlink -f "$1")
 DTB=msm8937-vivo-pd1613.dtb
 CMDLINE="clk_ignore_unused pd_ignore_unused"
 TMP=$(mktemp -d)
-trap 'rm -rf "$TMP"' EXIT
+
+restore_image_permissions() {
+	if [ "$(id -u)" -eq 0 ]; then
+		chmod 0644 "$IMG" 2>/dev/null || true
+	elif command -v sudo >/dev/null 2>&1; then
+		sudo chmod 0644 "$IMG" 2>/dev/null || true
+	fi
+}
+trap 'restore_image_permissions; rm -rf "$TMP"' EXIT
+
+# pmbootstrap export may create the image as root-owned and mode 0600.
+# debugfs needs a readable/writable image file for both reads and writes.
+if [ ! -r "$IMG" ] || [ ! -w "$IMG" ]; then
+	if [ "$(id -u)" -eq 0 ]; then
+		chmod 0666 "$IMG"
+	elif command -v sudo >/dev/null 2>&1; then
+		sudo chmod 0666 "$IMG"
+	else
+		echo "cannot make exported image readable/writable: $IMG" >&2
+		exit 1
+	fi
+fi
 
 WORK="$IMG"
 PART_START=""

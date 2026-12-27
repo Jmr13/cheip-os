@@ -217,7 +217,7 @@ jobs:
           test -s "$IMG"
           RFS="$(ls -d "$WORK"/chroot_rootfs_* | head -1)"
           sudo ls -l "$RFS"/boot/dtbs/qcom/msm8937-vivo-pd1613.dtb
-          sh devices/vivo-pd1613/fix-extlinux.sh "$IMG"
+          sudo sh devices/vivo-pd1613/fix-extlinux.sh "$IMG"
           cp "$IMG" dist-vivo-pd1613.img
           xz -T0 -6 -c "$IMG" > dist-vivo-pd1613.img.xz
           ls -lh dist-vivo-pd1613*
